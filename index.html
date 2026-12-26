@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>Benim Oyunum - Prototip 7</title>
+  <title>KuzuyoOnline - Bozkır Prototipi</title>
   <style>
     body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: Arial, sans-serif; user-select: none; }
     #info {
@@ -67,8 +67,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.Fog(0x87ceeb, 25, 105);
+    scene.background = new THREE.Color(0x6fa8dc);
+    scene.fog = new THREE.FogExp2(0x8ab6d6, 0.011);
 
     const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -76,16 +76,40 @@
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.85));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-    dirLight.position.set(15, 25, 10);
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3b5229, 0.9));
+    const dirLight = new THREE.DirectionalLight(0xfff1d0, 0.95);
+    dirLight.position.set(22, 35, 16);
     dirLight.castShadow = true;
     scene.add(dirLight);
 
+    // Güneş diski
+    const sun = new THREE.Mesh(
+      new THREE.SphereGeometry(5, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffe599 })
+    );
+    sun.position.set(55, 45, -70);
+    scene.add(sun);
+
     const ARENA_LIMIT = 65;
+
+    // Dokulu bozkır zemini (tuvalden üretilen çimen deseni)
+    const groundCanvas = document.createElement('canvas');
+    groundCanvas.width = 256;
+    groundCanvas.height = 256;
+    const gctx = groundCanvas.getContext('2d');
+    gctx.fillStyle = '#4c6f38';
+    gctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1800; i++) {
+      gctx.fillStyle = i % 2 === 0 ? 'rgba(110,150,70,0.35)' : 'rgba(45,75,35,0.35)';
+      gctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 6);
+    }
+    const groundTex = new THREE.CanvasTexture(groundCanvas);
+    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
+    groundTex.repeat.set(24, 24);
+
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(ARENA_LIMIT * 2 + 10, ARENA_LIMIT * 2 + 10),
-      new THREE.MeshStandardMaterial({ color: 0x4b6e3c })
+      new THREE.PlaneGeometry(ARENA_LIMIT * 2 + 12, ARENA_LIMIT * 2 + 12),
+      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -106,72 +130,181 @@
       scene.add(wMesh);
     }
 
-    const rockGeo = new THREE.BoxGeometry(2, 2, 2);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e6a64 });
-    for (let i = 0; i < 24; i++) {
-      const rock = new THREE.Mesh(rockGeo, rockMat);
-      rock.position.set((Math.random() - 0.5) * 80, 1, (Math.random() - 0.5) * 80);
-      rock.castShadow = true;
-      rock.receiveShadow = true;
-      scene.add(rock);
+    // Bozkır ağaçları ve kayalar
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3e28 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f5d2e, roughness: 0.85 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x7a756e, roughness: 0.9 });
+
+    for (let i = 0; i < 28; i++) {
+      const x = (Math.random() - 0.5) * 105;
+      const z = (Math.random() - 0.5) * 105;
+      if (Math.hypot(x, z) < 12) continue;
+
+      if (i % 3 === 0) {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + Math.random() * 1.4, 0), rockMat);
+        rock.position.set(x, 0.9, z);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        scene.add(rock);
+      } else {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 3.2, 7), trunkMat);
+        trunk.position.y = 1.6;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.6, 7), leafMat);
+        crown1.position.y = 4.3;
+        crown1.castShadow = true;
+        tree.add(crown1);
+
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.8, 7), leafMat);
+        crown2.position.y = 6.1;
+        tree.add(crown2);
+
+        tree.position.set(x, 0, z);
+        scene.add(tree);
+      }
     }
 
-    // Demirci NPC + Örs
+    // Demirci NPC + Örs + Dönen Altın Simgesi
     const blacksmith = new THREE.Group();
     const bsBody = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 1.8, 0.8),
+      new THREE.CylinderGeometry(0.48, 0.6, 1.5, 8),
       new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
     );
-    bsBody.position.y = 0.9;
+    bsBody.position.y = 0.75;
+    bsBody.castShadow = true;
     blacksmith.add(bsBody);
+
+    const bsHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0xe0ac7e })
+    );
+    bsHead.position.y = 1.8;
+    blacksmith.add(bsHead);
+
     const anvil = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.6, 0.7),
-      new THREE.MeshStandardMaterial({ color: 0x22252a, metalness: 0.8, roughness: 0.3 })
+      new THREE.BoxGeometry(1.15, 0.6, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x22252a, metalness: 0.85, roughness: 0.25 })
     );
     anvil.position.set(0, 0.3, 1.4);
     blacksmith.add(anvil);
+
+    const anvilMarker = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 0.6 })
+    );
+    anvilMarker.position.set(0, 3.1, 0);
+    blacksmith.add(anvilMarker);
+
     blacksmith.position.set(0, 0, -18);
     scene.add(blacksmith);
 
-    // Karakter
+    // Karakter (Alp / Akıncı / Kam)
     const player = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8b0000 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.6), bodyMat);
-    body.position.y = 0.75;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8b0000, roughness: 0.55, metalness: 0.2 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 1.45, 8), bodyMat);
+    body.position.y = 1.05;
     body.castShadow = true;
     player.add(body);
 
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.6, roughness: 0.35 });
+    const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.42), shoulderMat);
+    shoulderL.position.set(-0.62, 1.62, 0);
+    player.add(shoulderL);
+    const shoulderR = shoulderL.clone();
+    shoulderR.position.x = 0.62;
+    player.add(shoulderR);
+
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42 });
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.32), legMat);
+    legL.position.set(-0.22, 0.36, 0);
+    player.add(legL);
+    const legR = legL.clone();
+    legR.position.x = 0.22;
+    player.add(legR);
+
     const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.6, 0.6, 0.6),
+      new THREE.SphereGeometry(0.35, 12, 12),
       new THREE.MeshStandardMaterial({ color: 0xf1c27d })
     );
-    head.position.y = 1.8;
+    head.position.y = 2.02;
     head.castShadow = true;
     player.add(head);
 
+    const plume = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.65, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffd166 })
+    );
+    plume.position.set(0, 2.55, -0.05);
+    plume.rotation.x = -0.3;
+    player.add(plume);
+
     const swordPivot = new THREE.Group();
-    swordPivot.position.set(0.75, 1.1, 0);
-    const swordMat = new THREE.MeshStandardMaterial({ color: 0xd9e2ec, metalness: 0.7, roughness: 0.25 });
-    const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.6), swordMat);
-    swordBlade.position.set(0, 0, 0.75);
+    swordPivot.position.set(0.75, 1.25, 0);
+    const hilt = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.1, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.7, roughness: 0.3 })
+    );
+    hilt.position.set(0, 0, 0.18);
+    swordPivot.add(hilt);
+
+    const swordMat = new THREE.MeshStandardMaterial({ color: 0xe6eef6, metalness: 0.85, roughness: 0.2 });
+    const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 1.65), swordMat);
+    swordBlade.position.set(0, 0, 1.05);
+    swordBlade.castShadow = true;
     swordPivot.add(swordBlade);
     player.add(swordPivot);
     scene.add(player);
 
-    // Düşman + Hedef Halkası
+    // Düşman (Bozkır Kurdu / Boss)
     const enemy = new THREE.Group();
-    const enemyMat = new THREE.MeshStandardMaterial({ color: 0x3b3f46 });
-    const enemyBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 2.0), enemyMat);
-    enemyBody.position.y = 0.65;
+    const enemyMat = new THREE.MeshStandardMaterial({ color: 0x434852, roughness: 0.75 });
+    const enemyBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.95), enemyMat);
+    enemyBody.position.y = 0.72;
     enemyBody.castShadow = true;
     enemy.add(enemyBody);
 
+    const enemyHead = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.7, 0.85), enemyMat);
+    enemyHead.position.set(0, 1.05, 1.15);
+    enemy.add(enemyHead);
+
+    const earGeo = new THREE.ConeGeometry(0.16, 0.45, 4);
+    const earL = new THREE.Mesh(earGeo, enemyMat);
+    earL.position.set(-0.24, 1.55, 1.1);
+    enemy.add(earL);
+    const earR = earL.clone();
+    earR.position.x = 0.24;
+    enemy.add(earR);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), eyeMat);
+    eyeL.position.set(-0.18, 1.15, 1.58);
+    enemy.add(eyeL);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.18;
+    enemy.add(eyeR);
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 5), enemyMat);
+    tail.position.set(0, 0.85, -1.25);
+    tail.rotation.x = -0.8;
+    enemy.add(tail);
+
+    const bossCrown = new THREE.Mesh(
+      new THREE.ConeGeometry(0.55, 0.9, 5),
+      new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xd62828, emissiveIntensity: 0.4 })
+    );
+    bossCrown.position.set(0, 2.0, 0.9);
+    bossCrown.visible = false;
+    enemy.add(bossCrown);
+
     const targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.4, 1.75, 24),
+      new THREE.RingGeometry(1.45, 1.8, 28),
       new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
     );
     targetRing.rotation.x = -Math.PI / 2;
-    targetRing.position.y = 0.05;
+    targetRing.position.y = 0.06;
     enemy.add(targetRing);
 
     enemy.position.set(0, 0, -9);
@@ -201,13 +334,14 @@
     let attackTimer = 0;
     let attackCooldown = 0;
     let hasHitThisSwing = false;
+    let walkPhase = 0;
 
     let camYaw = 0;
     let isDraggingRight = false;
     let lastMouseX = 0;
 
     function spawnDamagePopup(worldPos, text, color) {
-      const v = worldPos.clone().add(new THREE.Vector3(0, 2.2, 0));
+      const v = worldPos.clone().add(new THREE.Vector3(0, 2.3, 0));
       v.project(camera);
       if (v.z > 1) return;
       const x = (v.x * 0.5 + 0.5) * window.innerWidth;
@@ -226,9 +360,7 @@
       setTimeout(() => el.remove(), 700);
     }
 
-    function getUpgradeCost() {
-      return 20 + plus * 15;
-    }
+    function getUpgradeCost() { return 20 + plus * 15; }
 
     function loadSave() {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -297,8 +429,9 @@
       isBoss = (score > 0 && score % 3 === 0);
       enemyMaxHp = isBoss ? 220 + (level - 1) * 40 : 100 + (level - 1) * 20;
       enemyHp = enemyMaxHp;
-      enemy.scale.setScalar(isBoss ? 1.65 : 1.0);
-      enemyMat.color.setHex(isBoss ? 0x6a040f : 0x3b3f46);
+      enemy.scale.setScalar(isBoss ? 1.55 : 1.0);
+      enemyMat.color.setHex(isBoss ? 0x6a040f : 0x434852);
+      bossCrown.visible = isBoss;
       enemy.position.set((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40);
       enemy.visible = true;
       setMsg(isBoss ? 'BOSS doğdu: Bozkır Beyi!' : 'Yeni Bozkır Kurdu belirdi.');
@@ -316,10 +449,7 @@
     window.upgradeWeapon = function() {
       const distBs = player.position.distanceTo(blacksmith.position);
       const cost = getUpgradeCost();
-      if (gold < cost) {
-        setMsg('Yetersiz altın! Gereken: ' + cost);
-        return;
-      }
+      if (gold < cost) { setMsg('Yetersiz altın! Gereken: ' + cost); return; }
       gold -= cost;
       const bonus = distBs < 6 ? 0.08 : 0;
       const chance = Math.min(0.98, Math.max(0.25, 0.9 - plus * 0.12 + bonus));
@@ -356,10 +486,7 @@
     function triggerSkill() {
       if (skillCooldown > 0 || enemyHp <= 0 || !enemy.visible) return;
       const dist = player.position.distanceTo(enemy.position);
-      if (dist > 11) {
-        setMsg('Özel beceri için biraz daha yaklaş (maks 11m).');
-        return;
-      }
+      if (dist > 11) { setMsg('Özel beceri için biraz daha yaklaş (maks 11m).'); return; }
       skillCooldown = 240;
       glowTimer = 16;
       const skillDmg = Math.round(getDamage() * 1.8);
@@ -389,19 +516,13 @@
     window.addEventListener('mousedown', (e) => {
       if (e.target.tagName === 'BUTTON') return;
       if (e.button === 0) triggerAttack();
-      if (e.button === 2) {
-        isDraggingRight = true;
-        lastMouseX = e.clientX;
-      }
+      if (e.button === 2) { isDraggingRight = true; lastMouseX = e.clientX; }
     });
-    window.addEventListener('mouseup', (e) => {
-      if (e.button === 2) isDraggingRight = false;
-    });
+    window.addEventListener('mouseup', (e) => { if (e.button === 2) isDraggingRight = false; });
     window.addEventListener('mousemove', (e) => {
       if (!isDraggingRight) return;
-      const dx = e.clientX - lastMouseX;
+      camYaw -= (e.clientX - lastMouseX) * 0.008;
       lastMouseX = e.clientX;
-      camYaw -= dx * 0.008;
     });
 
     let velocityY = 0;
@@ -417,6 +538,9 @@
     function animate() {
       requestAnimationFrame(animate);
 
+      anvilMarker.rotation.y += 0.03;
+      anvilMarker.position.y = 3.1 + Math.sin(performance.now() * 0.004) * 0.25;
+
       const st = classStats[currentClass];
       const speed = keys['ShiftLeft'] ? st.speed * 1.8 : st.speed;
       let moveX = 0, moveZ = 0;
@@ -427,24 +551,21 @@
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
 
       if (moveX !== 0 || moveZ !== 0) {
-        const inputAngle = Math.atan2(moveX, moveZ);
-        const worldAngle = inputAngle + camYaw;
+        const worldAngle = Math.atan2(moveX, moveZ) + camYaw;
         player.rotation.y = worldAngle;
         player.position.x = THREE.MathUtils.clamp(player.position.x + Math.sin(worldAngle) * speed, -ARENA_LIMIT + 1.5, ARENA_LIMIT - 1.5);
         player.position.z = THREE.MathUtils.clamp(player.position.z + Math.cos(worldAngle) * speed, -ARENA_LIMIT + 1.5, ARENA_LIMIT - 1.5);
+        walkPhase += speed * 1.9;
+        legL.rotation.x = Math.sin(walkPhase) * 0.55;
+        legR.rotation.x = -Math.sin(walkPhase) * 0.55;
+      } else {
+        legL.rotation.x = legR.rotation.x = 0;
       }
 
-      if (keys['Space'] && isGrounded) {
-        velocityY = 0.35;
-        isGrounded = false;
-      }
+      if (keys['Space'] && isGrounded) { velocityY = 0.35; isGrounded = false; }
       velocityY += gravity;
       player.position.y += velocityY;
-      if (player.position.y <= 0) {
-        player.position.y = 0;
-        velocityY = 0;
-        isGrounded = true;
-      }
+      if (player.position.y <= 0) { player.position.y = 0; velocityY = 0; isGrounded = true; }
 
       if (healCooldown > 0) healCooldown--;
       if (skillCooldown > 0) skillCooldown--;
@@ -461,8 +582,7 @@
 
       if (attackTimer > 0) {
         attackTimer--;
-        swordPivot.rotation.y = -1.3;
-
+        swordPivot.rotation.y = -1.35;
         const dist = player.position.distanceTo(enemy.position);
         if (!hasHitThisSwing && enemyHp > 0 && enemy.visible && dist < st.range + (isBoss ? 1.0 : 0)) {
           hasHitThisSwing = true;
@@ -478,7 +598,6 @@
           const len = Math.hypot(dx, dz) || 1;
           enemy.position.x = THREE.MathUtils.clamp(enemy.position.x + (dx / len) * 1.2, -ARENA_LIMIT + 2, ARENA_LIMIT - 2);
           enemy.position.z = THREE.MathUtils.clamp(enemy.position.z + (dz / len) * 1.2, -ARENA_LIMIT + 2, ARENA_LIMIT - 2);
-
           if (enemyHp <= 0) handleEnemyDefeat();
         }
       } else {
@@ -511,10 +630,12 @@
       }
 
       const camDist = 11.5;
-      const camX = player.position.x + Math.sin(camYaw) * camDist;
-      const camZ = player.position.z + Math.cos(camYaw) * camDist;
-      camera.position.set(camX, player.position.y + 6, camZ);
-      camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
+      camera.position.set(
+        player.position.x + Math.sin(camYaw) * camDist,
+        player.position.y + 6,
+        player.position.z + Math.cos(camYaw) * camDist
+      );
+      camera.lookAt(player.position.x, player.position.y + 1.2, player.position.z);
 
       renderer.render(scene, camera);
     }
