@@ -8,7 +8,6 @@
     * { box-sizing: border-box; }
     body { margin: 0; overflow: hidden; background: #0d0b0a; font-family: 'Inter', sans-serif; user-select: none; color: #f0e6d2; }
 
-    /* Üst Sol - Hedef/Düşman Barı (Dark Fantasy) */
     #targetHud {
       position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
       width: 340px; text-align: center; pointer-events: none;
@@ -25,9 +24,8 @@
     #enemyHpBar { width: 100%; height: 100%; background: linear-gradient(90deg, #7a0010, #d62828); transition: width 0.15s; }
     #enemyHpLabel { font-size: 11px; color: #e2d5c1; text-shadow: 0 1px 3px #000; margin-top: 2px; }
 
-    /* Sağ Üst - Karakter & Demirci Paneli */
     #sideHud {
-      position: absolute; top: 18px; right: 18px; width: 250px;
+      position: absolute; top: 18px; right: 18px; width: 255px;
       background: linear-gradient(180deg, rgba(22, 18, 16, 0.88), rgba(12, 10, 9, 0.92));
       border: 1px solid #8c6d46; border-radius: 6px; padding: 12px;
       box-shadow: 0 8px 24px rgba(0,0,0,0.75);
@@ -50,20 +48,20 @@
     .btn-wide { grid-column: span 3; padding: 7px; margin-top: 2px; }
     .btn-reset { background: #1a1514; border-color: #554236; color: #a89984; font-family: 'Inter', sans-serif; font-size: 10px; }
 
-    /* Sol Üst - Minimal Kontroller & Mesaj */
     #controls {
       position: absolute; top: 18px; left: 18px;
       background: rgba(15, 12, 10, 0.72); border: 1px solid rgba(140, 109, 70, 0.5);
       border-radius: 6px; padding: 8px 12px; font-size: 11px; color: #cbbda6; line-height: 1.6;
     }
     #controls b { color: #f4d06f; }
+    #modelStatus { margin-top: 6px; font-size: 10px; color: #f4d06f; opacity: 0.9; }
+
     #msg {
       position: absolute; bottom: 105px; left: 50%; transform: translateX(-50%);
       font-family: 'Cinzel', serif; font-size: 14px; color: #ffd166;
       text-shadow: 0 2px 8px #000; pointer-events: none; text-align: center;
     }
 
-    /* Alt Orta - MMORPG Bar & Beceri Çubuğu */
     #bottomHud {
       position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 6px; width: 380px;
@@ -97,6 +95,7 @@
   <div id="controls">
     <b>WASD</b> Hareket | <b>Shift</b> Koş | <b>Space</b> Zıpla<br>
     <b>F / Sol Tık</b> Saldır | <b>E</b> Özel Beceri | <b>Q</b> Can | <b>Sağ Tık</b> Kamera
+    <div id="modelStatus">Model işçisi: Yerel GLB aranıyor...</div>
   </div>
 
   <div id="targetHud">
@@ -141,29 +140,28 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script>
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x2d1e1c);
     scene.fog = new THREE.FogExp2(0x3a241f, 0.017);
 
-    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.08;
     document.body.appendChild(renderer.domElement);
 
-    // Alacakaranlık / Gün batımı atmosfer ışıkları
-    scene.add(new THREE.HemisphereLight(0xffb38a, 0x1c1914, 0.55));
-    const dirLight = new THREE.DirectionalLight(0xff9248, 1.15);
+    scene.add(new THREE.HemisphereLight(0xffb38a, 0x1c1914, 0.6));
+    const dirLight = new THREE.DirectionalLight(0xff9248, 1.25);
     dirLight.position.set(28, 22, -35);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
     scene.add(dirLight);
 
-    // Kızıl Güneş
     const sun = new THREE.Mesh(
       new THREE.SphereGeometry(7, 20, 20),
       new THREE.MeshBasicMaterial({ color: 0xff5a1f })
@@ -173,199 +171,163 @@
 
     const ARENA_LIMIT = 65;
 
-    // Kuru bozkır toprağı + ot dokusu
     const groundCanvas = document.createElement('canvas');
-    groundCanvas.width = 256;
-    groundCanvas.height = 256;
+    groundCanvas.width = 256; groundCanvas.height = 256;
     const gctx = groundCanvas.getContext('2d');
-    gctx.fillStyle = '#3c3626';
-    gctx.fillRect(0, 0, 256, 256);
+    gctx.fillStyle = '#3c3626'; gctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 2400; i++) {
       gctx.fillStyle = i % 3 === 0 ? 'rgba(92,78,48,0.4)' : (i % 3 === 1 ? 'rgba(55,60,34,0.38)' : 'rgba(28,23,16,0.4)');
       gctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 5);
     }
     const groundTex = new THREE.CanvasTexture(groundCanvas);
-    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.repeat.set(28, 28);
+    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(28, 28);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_LIMIT * 2 + 20, ARENA_LIMIT * 2 + 20),
       new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.96, metalness: 0.05 })
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-    // Ahşap sur/kazık sınır çitleri
     const logMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.95 });
     for (let p = -ARENA_LIMIT; p <= ARENA_LIMIT; p += 3.5) {
-      const positions = [
-        [p, -ARENA_LIMIT], [p, ARENA_LIMIT],
-        [-ARENA_LIMIT, p], [ARENA_LIMIT, p]
-      ];
-      for (const [x, z] of positions) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 4.2 + (Math.random() * 0.6), 6), logMat);
-        post.position.set(x, 2.0, z);
-        post.castShadow = true;
-        scene.add(post);
+      for (const [x, z] of [[p, -ARENA_LIMIT], [p, ARENA_LIMIT], [-ARENA_LIMIT, p], [ARENA_LIMIT, p]]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 4.2 + Math.random() * 0.6, 6), logMat);
+        post.position.set(x, 2.0, z); post.castShadow = true; scene.add(post);
       }
     }
 
-    // Koyu çam ağaçları ve yosunlu kayalar
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2c1e15, roughness: 0.95 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e3322, roughness: 0.9 });
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x45413c, roughness: 0.92 });
-
     for (let i = 0; i < 36; i++) {
-      const x = (Math.random() - 0.5) * 110;
-      const z = (Math.random() - 0.5) * 110;
+      const x = (Math.random() - 0.5) * 110, z = (Math.random() - 0.5) * 110;
       if (Math.hypot(x, z) < 13) continue;
-
       if (i % 3 === 0) {
         const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + Math.random() * 1.8, 0), rockMat);
-        rock.position.set(x, 0.8, z);
-        rock.scale.y = 0.7;
-        rock.castShadow = true;
-        rock.receiveShadow = true;
-        scene.add(rock);
+        rock.position.set(x, 0.8, z); rock.scale.y = 0.7; rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
       } else {
         const tree = new THREE.Group();
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 3.6, 6), trunkMat);
-        trunk.position.y = 1.8;
-        trunk.castShadow = true;
-        tree.add(trunk);
-
+        trunk.position.y = 1.8; trunk.castShadow = true; tree.add(trunk);
         const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.3, 4.0, 6), leafMat);
         c1.position.y = 4.6; c1.castShadow = true; tree.add(c1);
         const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.2, 6), leafMat);
         c2.position.y = 6.6; c2.castShadow = true; tree.add(c2);
-
-        tree.position.set(x, 0, z);
-        scene.add(tree);
+        tree.position.set(x, 0, z); scene.add(tree);
       }
     }
 
-    // Demirci NPC + Örs + Yanan Ateş Çanağı (Meşale ışığı)
+    // Demirci NPC + Örs + Ateş
     const blacksmith = new THREE.Group();
-    const bsBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.5, 0.65, 1.55, 8),
-      new THREE.MeshStandardMaterial({ color: 0x3b2316, roughness: 0.85 })
-    );
-    bsBody.position.y = 0.78; bsBody.castShadow = true; blacksmith.add(bsBody);
+    const bsFallback = new THREE.Group();
+    const bsBody = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 1.55, 8), new THREE.MeshStandardMaterial({ color: 0x3b2316 }));
+    bsBody.position.y = 0.78; bsBody.castShadow = true; bsFallback.add(bsBody);
+    const bsHead = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), new THREE.MeshStandardMaterial({ color: 0xc9966f }));
+    bsHead.position.y = 1.82; bsFallback.add(bsHead);
+    blacksmith.add(bsFallback);
 
-    const bsHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 12, 12),
-      new THREE.MeshStandardMaterial({ color: 0xc9966f })
-    );
-    bsHead.position.y = 1.82; blacksmith.add(bsHead);
-
-    const anvil = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 0.65, 0.75),
-      new THREE.MeshStandardMaterial({ color: 0x181a1f, metalness: 0.9, roughness: 0.3 })
-    );
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.65, 0.75), new THREE.MeshStandardMaterial({ color: 0x181a1f, metalness: 0.9, roughness: 0.3 }));
     anvil.position.set(0, 0.32, 1.5); anvil.castShadow = true; blacksmith.add(anvil);
 
     const fireLight = new THREE.PointLight(0xff6b1a, 2.5, 18);
-    fireLight.position.set(1.6, 1.5, 1.2);
-    blacksmith.add(fireLight);
-
-    const brazier = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.35, 0.85, 7),
-      new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.8 })
-    );
+    fireLight.position.set(1.6, 1.5, 1.2); blacksmith.add(fireLight);
+    const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.35, 0.85, 7), new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.8 }));
     brazier.position.set(1.6, 0.42, 1.2); blacksmith.add(brazier);
-
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.38, 0.95, 6),
-      new THREE.MeshBasicMaterial({ color: 0xff7b00 })
-    );
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 6), new THREE.MeshBasicMaterial({ color: 0xff7b00 }));
     flame.position.set(1.6, 1.15, 1.2); blacksmith.add(flame);
 
-    const anvilMarker = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.36, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 0.9 })
-    );
+    const anvilMarker = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 0.9 }));
     anvilMarker.position.set(0, 3.05, 0); blacksmith.add(anvilMarker);
+    blacksmith.position.set(0, 0, -18); scene.add(blacksmith);
 
-    blacksmith.position.set(0, 0, -18);
-    scene.add(blacksmith);
-
-    // Karakter (Koyu zırhlı, pelerinli savaşçı)
+    // Karakter (Fallback + GLB slotu)
     const player = new THREE.Group();
+    const playerFallback = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6b1414, roughness: 0.5, metalness: 0.35 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 1.48, 8), bodyMat);
-    body.position.y = 1.06; body.castShadow = true; player.add(body);
-
-    const cape = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 1.35, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0x240b0b, roughness: 0.9 })
-    );
-    cape.position.set(0, 1.05, -0.42); cape.rotation.x = 0.16; cape.castShadow = true; player.add(cape);
-
+    body.position.y = 1.06; body.castShadow = true; playerFallback.add(body);
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.35, 0.12), new THREE.MeshStandardMaterial({ color: 0x240b0b, roughness: 0.9 }));
+    cape.position.set(0, 1.05, -0.42); cape.rotation.x = 0.16; playerFallback.add(cape);
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x454a52, metalness: 0.78, roughness: 0.3 });
-    const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.44), ironMat);
-    shoulderL.position.set(-0.62, 1.62, 0); player.add(shoulderL);
-    const shoulderR = shoulderL.clone(); shoulderR.position.x = 0.62; player.add(shoulderR);
-
     const legMat = new THREE.MeshStandardMaterial({ color: 0x1e1f24 });
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.74, 0.32), legMat);
-    legL.position.set(-0.22, 0.37, 0); player.add(legL);
-    const legR = legL.clone(); legR.position.x = 0.22; player.add(legR);
-
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.74, 0.32), legMat); legL.position.set(-0.22, 0.37, 0); playerFallback.add(legL);
+    const legR = legL.clone(); legR.position.x = 0.22; playerFallback.add(legR);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), new THREE.MeshStandardMaterial({ color: 0xd9a87e }));
-    head.position.y = 2.02; head.castShadow = true; player.add(head);
-
+    head.position.y = 2.02; playerFallback.add(head);
     const helm = new THREE.Mesh(new THREE.SphereGeometry(0.37, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), ironMat);
-    helm.position.y = 2.06; player.add(helm);
+    helm.position.y = 2.06; playerFallback.add(helm);
+    player.add(playerFallback);
 
     const swordPivot = new THREE.Group();
     swordPivot.position.set(0.75, 1.25, 0);
-    const hilt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38, 0.1, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0xc29327, metalness: 0.85, roughness: 0.25 })
-    );
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.14), new THREE.MeshStandardMaterial({ color: 0xc29327, metalness: 0.85, roughness: 0.25 }));
     hilt.position.set(0, 0, 0.18); swordPivot.add(hilt);
-
     const swordMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, metalness: 0.92, roughness: 0.18 });
     const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 1.75), swordMat);
     swordBlade.position.set(0, 0, 1.1); swordBlade.castShadow = true; swordPivot.add(swordBlade);
     player.add(swordPivot);
     scene.add(player);
 
-    // Düşman (Karanlık Bozkır Kurdu / Boss)
+    // Düşman (Fallback + GLB slotu)
     const enemy = new THREE.Group();
+    const enemyFallback = new THREE.Group();
     const enemyMat = new THREE.MeshStandardMaterial({ color: 0x26282e, roughness: 0.82 });
     const enemyBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.98, 2.05), enemyMat);
-    enemyBody.position.y = 0.72; enemyBody.castShadow = true; enemy.add(enemyBody);
-
+    enemyBody.position.y = 0.72; enemyBody.castShadow = true; enemyFallback.add(enemyBody);
     const enemyHead = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.72, 0.9), enemyMat);
-    enemyHead.position.set(0, 1.06, 1.18); enemy.add(enemyHead);
-
-    const earGeo = new THREE.ConeGeometry(0.16, 0.48, 4);
-    const earL = new THREE.Mesh(earGeo, enemyMat); earL.position.set(-0.24, 1.56, 1.1); enemy.add(earL);
-    const earR = earL.clone(); earR.position.x = 0.24; enemy.add(earR);
-
+    enemyHead.position.set(0, 1.06, 1.18); enemyFallback.add(enemyHead);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), eyeMat); eyeL.position.set(-0.18, 1.15, 1.62); enemy.add(eyeL);
-    const eyeR = eyeL.clone(); eyeR.position.x = 0.18; enemy.add(eyeR);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), eyeMat); eyeL.position.set(-0.18, 1.15, 1.62); enemyFallback.add(eyeL);
+    const eyeR = eyeL.clone(); eyeR.position.x = 0.18; enemyFallback.add(eyeR);
+    enemy.add(enemyFallback);
 
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.0, 5), enemyMat);
-    tail.position.set(0, 0.85, -1.28); tail.rotation.x = -0.8; enemy.add(tail);
-
-    const bossCrown = new THREE.Mesh(
-      new THREE.ConeGeometry(0.58, 0.95, 5),
-      new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0xd62828, emissiveIntensity: 0.7 })
-    );
+    const bossCrown = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.95, 5), new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0xd62828, emissiveIntensity: 0.7 }));
     bossCrown.position.set(0, 2.0, 0.9); bossCrown.visible = false; enemy.add(bossCrown);
-
-    const targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.48, 1.78, 32),
-      new THREE.MeshBasicMaterial({ color: 0xd62828, side: THREE.DoubleSide })
-    );
+    const targetRing = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.78, 32), new THREE.MeshBasicMaterial({ color: 0xd62828, side: THREE.DoubleSide }));
     targetRing.rotation.x = -Math.PI / 2; targetRing.position.y = 0.06; enemy.add(targetRing);
+    enemy.position.set(0, 0, -9); scene.add(enemy);
 
-    enemy.position.set(0, 0, -9);
-    scene.add(enemy);
+    // Dış GLB Yükleyici (Önce depodaki warrior.glb / wolf.glb / anvil.glb arar)
+    const mixers = [];
+    const loader = new THREE.GLTFLoader();
+    const statusEl = document.getElementById('modelStatus');
+    const loadedFlags = { warrior: false, wolf: false, anvil: false };
+
+    function updateModelStatus() {
+      const ok = Object.entries(loadedFlags).filter(([, v]) => v).map(([k]) => k + '.glb');
+      statusEl.textContent = ok.length
+        ? 'Aktif 3D modeller: ' + ok.join(', ')
+        : 'Yerel GLB bulunamadı (warrior.glb / wolf.glb koyunca otomatik geçer)';
+    }
+
+    function loadExternalModel(url, targetGroup, fallbackGroup, scale, yOffset, key) {
+      loader.load(
+        url,
+        (gltf) => {
+          const model = gltf.scene;
+          model.scale.setScalar(scale);
+          model.position.y = yOffset;
+          model.traverse((obj) => {
+            if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+          });
+          fallbackGroup.visible = false;
+          targetGroup.add(model);
+          if (gltf.animations && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(model);
+            mixer.clipAction(gltf.animations[0]).play();
+            mixers.push(mixer);
+          }
+          loadedFlags[key] = true;
+          updateModelStatus();
+        },
+        undefined,
+        () => { updateModelStatus(); }
+      );
+    }
+
+    loadExternalModel('./warrior.glb', player, playerFallback, 1.0, 0, 'warrior');
+    loadExternalModel('./wolf.glb', enemy, enemyFallback, 1.2, 0, 'wolf');
+    loadExternalModel('./anvil.glb', blacksmith, bsFallback, 1.0, 0, 'anvil');
 
     const classStats = {
       'Alp':    { color: 0x6b1414, baseDmg: 25, range: 3.9, speed: 0.13, skillName: 'Kurt Pençesi' },
@@ -386,12 +348,10 @@
       v.project(camera);
       if (v.z > 1) return;
       const el = document.createElement('div');
-      el.className = 'dmg-popup';
-      el.textContent = text;
+      el.className = 'dmg-popup'; el.textContent = text;
       el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
       el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
-      el.style.color = color;
-      document.body.appendChild(el);
+      el.style.color = color; document.body.appendChild(el);
       requestAnimationFrame(() => { el.style.transform = 'translate(-50%, -140%)'; el.style.opacity = '0'; });
       setTimeout(() => el.remove(), 700);
     }
@@ -411,16 +371,13 @@
       } catch (e) {}
     }
 
-    function saveGame() {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ currentClass, level, xp, plus, gold, score }));
-    }
+    function saveGame() { localStorage.setItem(SAVE_KEY, JSON.stringify({ currentClass, level, xp, plus, gold, score })); }
 
     window.resetSave = function() {
       localStorage.removeItem(SAVE_KEY);
       currentClass = 'Alp'; level = 1; xp = 0; plus = 0; gold = 0; score = 0; playerHp = 100;
       bodyMat.color.setHex(classStats[currentClass].color);
-      setMsg('Kayıt sıfırlandı.');
-      refreshHud();
+      setMsg('Kayıt sıfırlandı.'); refreshHud();
     };
 
     function refreshHud() {
@@ -441,33 +398,22 @@
     }
 
     function handleEnemyDefeat() {
-      score++;
-      const loot = isBoss ? 45 : 12;
-      gold += loot;
-      gainXp(isBoss ? 100 : 40);
-      setMsg('Av tamamlandı! +' + loot + ' Altın');
-      enemy.visible = false;
-      setTimeout(spawnEnemy, 2000);
+      score++; const loot = isBoss ? 45 : 12; gold += loot; gainXp(isBoss ? 100 : 40);
+      setMsg('Av tamamlandı! +' + loot + ' Altın'); enemy.visible = false; setTimeout(spawnEnemy, 2000);
     }
 
     function spawnEnemy() {
       isBoss = (score > 0 && score % 3 === 0);
       enemyMaxHp = isBoss ? 220 + (level - 1) * 40 : 100 + (level - 1) * 20;
-      enemyHp = enemyMaxHp;
-      enemy.scale.setScalar(isBoss ? 1.55 : 1.0);
-      enemyMat.color.setHex(isBoss ? 0x4a0404 : 0x26282e);
-      bossCrown.visible = isBoss;
+      enemyHp = enemyMaxHp; enemy.scale.setScalar(isBoss ? 1.55 : 1.0);
+      enemyMat.color.setHex(isBoss ? 0x4a0404 : 0x26282e); bossCrown.visible = isBoss;
       enemy.position.set((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40);
-      enemy.visible = true;
-      setMsg(isBoss ? 'BOSS UYANDI: Bozkır Beyi!' : 'Yeni bir Bozkır Kurdu yaklaşıyor.');
-      refreshHud();
+      enemy.visible = true; setMsg(isBoss ? 'BOSS UYANDI: Bozkır Beyi!' : 'Yeni bir Bozkır Kurdu yaklaşıyor.'); refreshHud();
     }
 
     window.selectClass = function(cls) {
-      currentClass = cls;
-      bodyMat.color.setHex(classStats[cls].color);
-      setMsg(cls + ' yoluna geçildi.');
-      saveGame(); refreshHud();
+      currentClass = cls; bodyMat.color.setHex(classStats[cls].color);
+      setMsg(cls + ' yoluna geçildi.'); saveGame(); refreshHud();
     };
 
     window.upgradeWeapon = function() {
@@ -477,39 +423,26 @@
       gold -= cost;
       const bonus = distBs < 6 ? 0.08 : 0;
       const chance = Math.min(0.98, Math.max(0.25, 0.9 - plus * 0.12 + bonus));
-      if (Math.random() < chance) {
-        plus++;
-        setMsg((distBs < 6 ? 'Örs başında! ' : '') + 'Çelik güçlendi: +' + plus);
-      } else {
-        plus = Math.max(0, plus - 1);
-        setMsg('Çelik çatladı! Seviye: +' + plus);
-      }
+      if (Math.random() < chance) { plus++; setMsg((distBs < 6 ? 'Örs başında! ' : '') + 'Çelik güçlendi: +' + plus); }
+      else { plus = Math.max(0, plus - 1); setMsg('Çelik çatladı! Seviye: +' + plus); }
       saveGame(); refreshHud();
     };
 
     function gainXp(amount) {
       xp += amount;
-      while (xp >= 100) {
-        xp -= 100; level++; playerHp = 100;
-        setMsg('Seviye atladın! Yeni Seviye: ' + level);
-      }
+      while (xp >= 100) { xp -= 100; level++; playerHp = 100; setMsg('Seviye atladın! Yeni Seviye: ' + level); }
       saveGame(); refreshHud();
     }
 
-    function triggerAttack() {
-      if (attackCooldown > 0) return;
-      attackTimer = 14; attackCooldown = 22; hasHitThisSwing = false;
-    }
+    function triggerAttack() { if (attackCooldown > 0) return; attackTimer = 14; attackCooldown = 22; hasHitThisSwing = false; }
 
     function triggerSkill() {
       if (skillCooldown > 0 || enemyHp <= 0 || !enemy.visible) return;
       if (player.position.distanceTo(enemy.position) > 11) { setMsg('Beceri için yaklaş (maks 11m).'); return; }
       skillCooldown = 240; glowTimer = 18;
       const skillDmg = Math.round(getDamage() * 1.8);
-      enemyHp -= skillDmg;
-      spawnDamagePopup(enemy.position, '-' + skillDmg + '!', '#ffd166');
-      setMsg(classStats[currentClass].skillName + '!');
-      refreshHud();
+      enemyHp -= skillDmg; spawnDamagePopup(enemy.position, '-' + skillDmg + '!', '#ffd166');
+      setMsg(classStats[currentClass].skillName + '!'); refreshHud();
       if (enemyHp <= 0) handleEnemyDefeat();
     }
 
@@ -520,8 +453,7 @@
       if (e.code === 'KeyE') triggerSkill();
       if (e.code === 'KeyQ' && healCooldown <= 0) {
         playerHp = Math.min(100, playerHp + 30); healCooldown = 180;
-        spawnDamagePopup(player.position, '+30', '#52b788');
-        setMsg('Ruh Canı yenilendi.'); refreshHud();
+        spawnDamagePopup(player.position, '+30', '#52b788'); setMsg('Ruh Canı yenilendi.'); refreshHud();
       }
     });
     window.addEventListener('keyup', (e) => keys[e.code] = false);
@@ -533,25 +465,24 @@
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 2) isDraggingRight = false; });
     window.addEventListener('mousemove', (e) => {
-      if (!isDraggingRight) return;
-      camYaw -= (e.clientX - lastMouseX) * 0.008;
-      lastMouseX = e.clientX;
+      if (!isDraggingRight) return; camYaw -= (e.clientX - lastMouseX) * 0.008; lastMouseX = e.clientX;
     });
 
-    let velocityY = 0, isGrounded = true;
+    let velocityY = 0, isGrounded = true, lastTime = performance.now();
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
     function animate() {
       requestAnimationFrame(animate);
-      const t = performance.now() * 0.004;
-      anvilMarker.rotation.y += 0.03;
-      anvilMarker.position.y = 3.05 + Math.sin(t) * 0.22;
-      fireLight.intensity = 2.2 + Math.sin(t * 3.5) * 0.45;
-      flame.scale.y = 0.85 + Math.sin(t * 4.2) * 0.2;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      for (const m of mixers) m.update(dt);
+
+      const t = now * 0.004;
+      anvilMarker.rotation.y += 0.03; anvilMarker.position.y = 3.05 + Math.sin(t) * 0.22;
+      fireLight.intensity = 2.2 + Math.sin(t * 3.5) * 0.45; flame.scale.y = 0.85 + Math.sin(t * 4.2) * 0.2;
 
       const st = classStats[currentClass];
       const speed = keys['ShiftLeft'] ? st.speed * 1.8 : st.speed;
@@ -566,73 +497,52 @@
         player.rotation.y = worldAngle;
         player.position.x = THREE.MathUtils.clamp(player.position.x + Math.sin(worldAngle) * speed, -ARENA_LIMIT + 1.8, ARENA_LIMIT - 1.8);
         player.position.z = THREE.MathUtils.clamp(player.position.z + Math.cos(worldAngle) * speed, -ARENA_LIMIT + 1.8, ARENA_LIMIT - 1.8);
-        walkPhase += speed * 1.9;
-        legL.rotation.x = Math.sin(walkPhase) * 0.55;
-        legR.rotation.x = -Math.sin(walkPhase) * 0.55;
-      } else {
-        legL.rotation.x = legR.rotation.x = 0;
-      }
+        walkPhase += speed * 1.9; legL.rotation.x = Math.sin(walkPhase) * 0.55; legR.rotation.x = -Math.sin(walkPhase) * 0.55;
+      } else { legL.rotation.x = legR.rotation.x = 0; }
 
       if (keys['Space'] && isGrounded) { velocityY = 0.35; isGrounded = false; }
-      velocityY -= 0.02;
-      player.position.y += velocityY;
+      velocityY -= 0.02; player.position.y += velocityY;
       if (player.position.y <= 0) { player.position.y = 0; velocityY = 0; isGrounded = true; }
 
-      if (healCooldown > 0) healCooldown--;
-      if (skillCooldown > 0) skillCooldown--;
-      if (enemyAttackCooldown > 0) enemyAttackCooldown--;
-      if (attackCooldown > 0) attackCooldown--;
+      if (healCooldown > 0) healCooldown--; if (skillCooldown > 0) skillCooldown--;
+      if (enemyAttackCooldown > 0) enemyAttackCooldown--; if (attackCooldown > 0) attackCooldown--;
 
-      if (glowTimer > 0) {
-        glowTimer--; swordMat.emissive.setHex(0xff7b00); swordMat.emissiveIntensity = 1.6;
-      } else {
-        swordMat.emissiveIntensity = 0;
-      }
+      if (glowTimer > 0) { glowTimer--; swordMat.emissive.setHex(0xff7b00); swordMat.emissiveIntensity = 1.6; }
+      else { swordMat.emissiveIntensity = 0; }
 
       if (attackTimer > 0) {
         attackTimer--; swordPivot.rotation.y = -1.35;
         if (!hasHitThisSwing && enemyHp > 0 && enemy.visible && player.position.distanceTo(enemy.position) < st.range + (isBoss ? 1.0 : 0)) {
           hasHitThisSwing = true; glowTimer = 8;
-          const dmg = getDamage();
-          enemyHp -= dmg;
-          spawnDamagePopup(enemy.position, '-' + dmg, '#ff595e');
-          refreshHud();
-          const dx = enemy.position.x - player.position.x, dz = enemy.position.z - player.position.z;
-          const len = Math.hypot(dx, dz) || 1;
+          const dmg = getDamage(); enemyHp -= dmg; spawnDamagePopup(enemy.position, '-' + dmg, '#ff595e'); refreshHud();
+          const dx = enemy.position.x - player.position.x, dz = enemy.position.z - player.position.z, len = Math.hypot(dx, dz) || 1;
           enemy.position.x = THREE.MathUtils.clamp(enemy.position.x + (dx / len) * 1.2, -ARENA_LIMIT + 2, ARENA_LIMIT - 2);
           enemy.position.z = THREE.MathUtils.clamp(enemy.position.z + (dz / len) * 1.2, -ARENA_LIMIT + 2, ARENA_LIMIT - 2);
           if (enemyHp <= 0) handleEnemyDefeat();
         }
-      } else {
-        swordPivot.rotation.y = 0;
-      }
+      } else { swordPivot.rotation.y = 0; }
 
       if (enemyHp > 0 && enemy.visible) {
-        const toX = player.position.x - enemy.position.x, toZ = player.position.z - enemy.position.z;
-        const dist = Math.hypot(toX, toZ);
+        const toX = player.position.x - enemy.position.x, toZ = player.position.z - enemy.position.z, dist = Math.hypot(toX, toZ);
         if (dist > 2.2 && dist < 28) {
           const es = isBoss ? 0.055 : 0.045;
-          enemy.position.x += (toX / dist) * es; enemy.position.z += (toZ / dist) * es;
-          enemy.rotation.y = Math.atan2(toX, toZ);
+          enemy.position.x += (toX / dist) * es; enemy.position.z += (toZ / dist) * es; enemy.rotation.y = Math.atan2(toX, toZ);
         } else if (dist <= 2.4 && enemyAttackCooldown <= 0) {
-          const ed = isBoss ? 18 : 10;
-          playerHp -= ed; enemyAttackCooldown = 60;
+          const ed = isBoss ? 18 : 10; playerHp -= ed; enemyAttackCooldown = 60;
           spawnDamagePopup(player.position, '-' + ed, '#ff0055');
-          if (playerHp <= 0) {
-            playerHp = 100; player.position.set(0, 0, 0);
-            setMsg('Düştün! Başlangıç noktasına döndün.');
-          }
+          if (playerHp <= 0) { playerHp = 100; player.position.set(0, 0, 0); setMsg('Düştün! Başlangıç noktasına döndün.'); }
           refreshHud();
         }
       }
 
-      const camDist = 11.2;
+      // Metin2 / MMORPG hissi için omuz arkası daha yakın kamera
+      const camDist = 7.4;
       camera.position.set(
         player.position.x + Math.sin(camYaw) * camDist,
-        player.position.y + 5.8,
+        player.position.y + 3.6,
         player.position.z + Math.cos(camYaw) * camDist
       );
-      camera.lookAt(player.position.x, player.position.y + 1.2, player.position.z);
+      camera.lookAt(player.position.x, player.position.y + 1.55, player.position.z);
       renderer.render(scene, camera);
     }
 
