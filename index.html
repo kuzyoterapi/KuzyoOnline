@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Benim Oyunum - Prototip 7</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: Arial, sans-serif; user-select: none; }
+    #info {
+      position: absolute; top: 15px; left: 15px; color: white;
+      background: rgba(0, 0, 0, 0.65); padding: 10px 15px; border-radius: 8px; line-height: 1.5;
+    }
+    #hud {
+      position: absolute; top: 15px; right: 15px; width: 310px; color: white;
+      background: rgba(0, 0, 0, 0.74); padding: 12px 15px; border-radius: 8px; line-height: 1.5;
+    }
+    .bar-wrap { width: 100%; height: 12px; background: #333; border-radius: 4px; overflow: hidden; margin: 4px 0 8px; }
+    #playerHpBar { width: 100%; height: 100%; background: #e63946; transition: width 0.15s; }
+    #enemyHpBar { width: 100%; height: 100%; background: #f4a261; transition: width 0.15s; }
+    #xpBar { width: 0%; height: 100%; background: #2a9d8f; transition: width 0.2s; }
+    .btn-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    button {
+      background: #2b2d42; color: #fff; border: 1px solid #8d99ae;
+      padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 12px;
+    }
+    button:hover { background: #ef233c; border-color: #ef233c; }
+    #msg { margin-top: 8px; font-size: 12px; color: #ffd166; min-height: 18px; }
+    .dmg-popup {
+      position: fixed; pointer-events: none; font-weight: 800; font-size: 20px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85); transform: translate(-50%, -50%);
+      transition: transform 0.65s ease-out, opacity 0.65s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <b>WASD</b> yürü | <b>Shift</b> koş | <b>Space</b> zıpla<br>
+    <b>F / Sol Tık</b> saldır | <b>E</b> özel beceri | <b>Q</b> can bas | <b>Sağ Tık</b> kamera
+  </div>
+  <div id="hud">
+    <div>
+      <b>Sınıf:</b> <span id="className">Alp</span> |
+      <b>Sv:</b> <span id="level">1</span> |
+      <b>Altın:</b> <span id="gold">0</span>
+    </div>
+    <div>Canın: <span id="playerHpText">100</span>/100</div>
+    <div class="bar-wrap"><div id="playerHpBar"></div></div>
+
+    <div>XP: <span id="xpText">0</span>/100</div>
+    <div class="bar-wrap"><div id="xpBar"></div></div>
+
+    <div><b>Düşman:</b> <span id="enemyName">Bozkır Kurdu</span> (<span id="enemyHpText">100</span>/<span id="enemyMaxHpText">100</span>)</div>
+    <div class="bar-wrap"><div id="enemyHpBar"></div></div>
+
+    <div>
+      <b>Silah:</b> Kılıç <span id="plusLevel">+0</span> | Hasar: <span id="dmgText">25</span> | Skor: <span id="score">0</span>
+    </div>
+    <div class="btn-row">
+      <button onclick="selectClass('Alp')">Alp</button>
+      <button onclick="selectClass('Akıncı')">Akıncı</button>
+      <button onclick="selectClass('Kam')">Kam</button>
+      <button id="upgradeBtn" onclick="upgradeWeapon()">Demirci (20 Altın)</button>
+      <button onclick="resetSave()">Kayıt Sıfırla</button>
+    </div>
+    <div id="msg">Hazır! (Demirci NPC: 0, 0, -18)</div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 25, 105);
+
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.85));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(15, 25, 10);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const ARENA_LIMIT = 65;
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(ARENA_LIMIT * 2 + 10, ARENA_LIMIT * 2 + 10),
+      new THREE.MeshStandardMaterial({ color: 0x4b6e3c })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Harita sınır çitleri
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x5c4033 });
+    const wallSpan = ARENA_LIMIT * 2 + 2;
+    const walls = [
+      [0, 1.5, -ARENA_LIMIT, wallSpan, 3, 1.2],
+      [0, 1.5, ARENA_LIMIT, wallSpan, 3, 1.2],
+      [-ARENA_LIMIT, 1.5, 0, 1.2, 3, wallSpan],
+      [ARENA_LIMIT, 1.5, 0, 1.2, 3, wallSpan]
+    ];
+    for (const [x, y, z, w, h, d] of walls) {
+      const wMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fenceMat);
+      wMesh.position.set(x, y, z);
+      scene.add(wMesh);
+    }
+
+    const rockGeo = new THREE.BoxGeometry(2, 2, 2);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e6a64 });
+    for (let i = 0; i < 24; i++) {
+      const rock = new THREE.Mesh(rockGeo, rockMat);
+      rock.position.set((Math.random() - 0.5) * 80, 1, (Math.random() - 0.5) * 80);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      scene.add(rock);
+    }
+
+    // Demirci NPC + Örs
+    const blacksmith = new THREE.Group();
+    const bsBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 1.8, 0.8),
+      new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+    );
+    bsBody.position.y = 0.9;
+    blacksmith.add(bsBody);
+    const anvil = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.6, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x22252a, metalness: 0.8, roughness: 0.3 })
+    );
+    anvil.position.set(0, 0.3, 1.4);
+    blacksmith.add(anvil);
+    blacksmith.position.set(0, 0, -18);
+    scene.add(blacksmith);
+
+    // Karakter
+    const player = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8b0000 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.6), bodyMat);
+    body.position.y = 0.75;
+    body.castShadow = true;
+    player.add(body);
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 0.6, 0.6),
+      new THREE.MeshStandardMaterial({ color: 0xf1c27d })
+    );
+    head.position.y = 1.8;
+    head.castShadow = true;
+    player.add(head);
+
+    const swordPivot = new THREE.Group();
+    swordPivot.position.set(0.75, 1.1, 0);
+    const swordMat = new THREE.MeshStandardMaterial({ color: 0xd9e2ec, metalness: 0.7, roughness: 0.25 });
+    const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.6), swordMat);
+    swordBlade.position.set(0, 0, 0.75);
+    swordPivot.add(swordBlade);
+    player.add(swordPivot);
+    scene.add(player);
+
+    // Düşman + Hedef Halkası
+    const enemy = new THREE.Group();
+    const enemyMat = new THREE.MeshStandardMaterial({ color: 0x3b3f46 });
+    const enemyBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 2.0), enemyMat);
+    enemyBody.position.y = 0.65;
+    enemyBody.castShadow = true;
+    enemy.add(enemyBody);
+
+    const targetRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.4, 1.75, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+    );
+    targetRing.rotation.x = -Math.PI / 2;
+    targetRing.position.y = 0.05;
+    enemy.add(targetRing);
+
+    enemy.position.set(0, 0, -9);
+    scene.add(enemy);
+
+    const classStats = {
+      'Alp':    { color: 0x8b0000, baseDmg: 25, range: 3.8, speed: 0.13, skillName: 'Kılıç Darbesi' },
+      'Akıncı': { color: 0x2d6a4f, baseDmg: 22, range: 6.5, speed: 0.16, skillName: 'Rüzgar Oku' },
+      'Kam':    { color: 0x3a0ca3, baseDmg: 28, range: 5.5, speed: 0.12, skillName: 'Şimşek Çağrısı' }
+    };
+
+    const SAVE_KEY = 'bozkir_prototip_save_v3';
+    let currentClass = 'Alp';
+    let level = 1;
+    let xp = 0;
+    let plus = 0;
+    let gold = 0;
+    let score = 0;
+    let playerHp = 100;
+    let enemyMaxHp = 100;
+    let enemyHp = 100;
+    let isBoss = false;
+    let enemyAttackCooldown = 0;
+    let healCooldown = 0;
+    let skillCooldown = 0;
+    let glowTimer = 0;
+    let attackTimer = 0;
+    let attackCooldown = 0;
+    let hasHitThisSwing = false;
+
+    let camYaw = 0;
+    let isDraggingRight = false;
+    let lastMouseX = 0;
+
+    function spawnDamagePopup(worldPos, text, color) {
+      const v = worldPos.clone().add(new THREE.Vector3(0, 2.2, 0));
+      v.project(camera);
+      if (v.z > 1) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const el = document.createElement('div');
+      el.className = 'dmg-popup';
+      el.textContent = text;
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.style.color = color;
+      document.body.appendChild(el);
+      requestAnimationFrame(() => {
+        el.style.transform = 'translate(-50%, -140%)';
+        el.style.opacity = '0';
+      });
+      setTimeout(() => el.remove(), 700);
+    }
+
+    function getUpgradeCost() {
+      return 20 + plus * 15;
+    }
+
+    function loadSave() {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      try {
+        const d = JSON.parse(raw);
+        if (classStats[d.currentClass]) currentClass = d.currentClass;
+        level = d.level || 1;
+        xp = d.xp || 0;
+        plus = d.plus || 0;
+        gold = d.gold || 0;
+        score = d.score || 0;
+        bodyMat.color.setHex(classStats[currentClass].color);
+      } catch (e) {}
+    }
+
+    function saveGame() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ currentClass, level, xp, plus, gold, score }));
+    }
+
+    window.resetSave = function() {
+      localStorage.removeItem(SAVE_KEY);
+      currentClass = 'Alp';
+      level = 1; xp = 0; plus = 0; gold = 0; score = 0; playerHp = 100;
+      bodyMat.color.setHex(classStats[currentClass].color);
+      setMsg('Kayıt sıfırlandı.');
+      refreshHud();
+    };
+
+    const msgEl = document.getElementById('msg');
+    function setMsg(text) { msgEl.textContent = text; }
+
+    function getDamage() {
+      return classStats[currentClass].baseDmg + (level - 1) * 5 + plus * 8;
+    }
+
+    function refreshHud() {
+      document.getElementById('className').textContent = currentClass;
+      document.getElementById('level').textContent = level;
+      document.getElementById('gold').textContent = gold;
+      document.getElementById('score').textContent = score;
+      document.getElementById('playerHpText').textContent = Math.max(0, playerHp);
+      document.getElementById('playerHpBar').style.width = Math.max(0, playerHp) + '%';
+      document.getElementById('xpText').textContent = xp;
+      document.getElementById('xpBar').style.width = Math.min(100, xp) + '%';
+      document.getElementById('plusLevel').textContent = '+' + plus;
+      document.getElementById('dmgText').textContent = getDamage();
+      document.getElementById('upgradeBtn').textContent = 'Demirci (' + getUpgradeCost() + ' Altın)';
+      document.getElementById('enemyName').textContent = isBoss ? 'BOSS: Bozkır Beyi' : 'Bozkır Kurdu';
+      document.getElementById('enemyHpText').textContent = Math.max(0, enemyHp);
+      document.getElementById('enemyMaxHpText').textContent = enemyMaxHp;
+      document.getElementById('enemyHpBar').style.width = Math.max(0, (enemyHp / enemyMaxHp) * 100) + '%';
+    }
+
+    function handleEnemyDefeat() {
+      score++;
+      const loot = isBoss ? 45 : 12;
+      gold += loot;
+      gainXp(isBoss ? 100 : 40);
+      setMsg('Düşman düştü! +' + loot + ' Altın kazandın.');
+      enemy.visible = false;
+      setTimeout(spawnEnemy, 2000);
+    }
+
+    function spawnEnemy() {
+      isBoss = (score > 0 && score % 3 === 0);
+      enemyMaxHp = isBoss ? 220 + (level - 1) * 40 : 100 + (level - 1) * 20;
+      enemyHp = enemyMaxHp;
+      enemy.scale.setScalar(isBoss ? 1.65 : 1.0);
+      enemyMat.color.setHex(isBoss ? 0x6a040f : 0x3b3f46);
+      enemy.position.set((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40);
+      enemy.visible = true;
+      setMsg(isBoss ? 'BOSS doğdu: Bozkır Beyi!' : 'Yeni Bozkır Kurdu belirdi.');
+      refreshHud();
+    }
+
+    window.selectClass = function(cls) {
+      currentClass = cls;
+      bodyMat.color.setHex(classStats[cls].color);
+      setMsg(cls + ' sınıfı seçildi.');
+      saveGame();
+      refreshHud();
+    };
+
+    window.upgradeWeapon = function() {
+      const distBs = player.position.distanceTo(blacksmith.position);
+      const cost = getUpgradeCost();
+      if (gold < cost) {
+        setMsg('Yetersiz altın! Gereken: ' + cost);
+        return;
+      }
+      gold -= cost;
+      const bonus = distBs < 6 ? 0.08 : 0;
+      const chance = Math.min(0.98, Math.max(0.25, 0.9 - plus * 0.12 + bonus));
+      if (Math.random() < chance) {
+        plus++;
+        setMsg((distBs < 6 ? 'Demirci yanında! ' : '') + 'Başarılı! Silah +' + plus + ' oldu.');
+      } else {
+        plus = Math.max(0, plus - 1);
+        setMsg('Demirci: Yandı/düştü! Silah +' + plus + ' kaldı.');
+      }
+      saveGame();
+      refreshHud();
+    };
+
+    function gainXp(amount) {
+      xp += amount;
+      while (xp >= 100) {
+        xp -= 100;
+        level++;
+        playerHp = 100;
+        setMsg('Seviye atladın! Yeni seviye: ' + level);
+      }
+      saveGame();
+      refreshHud();
+    }
+
+    function triggerAttack() {
+      if (attackCooldown > 0) return;
+      attackTimer = 14;
+      attackCooldown = 22;
+      hasHitThisSwing = false;
+    }
+
+    function triggerSkill() {
+      if (skillCooldown > 0 || enemyHp <= 0 || !enemy.visible) return;
+      const dist = player.position.distanceTo(enemy.position);
+      if (dist > 11) {
+        setMsg('Özel beceri için biraz daha yaklaş (maks 11m).');
+        return;
+      }
+      skillCooldown = 240;
+      glowTimer = 16;
+      const skillDmg = Math.round(getDamage() * 1.8);
+      enemyHp -= skillDmg;
+      spawnDamagePopup(enemy.position, '-' + skillDmg + '!', '#ffd166');
+      setMsg(classStats[currentClass].skillName + '! ' + skillDmg + ' hasar!');
+      refreshHud();
+      if (enemyHp <= 0) handleEnemyDefeat();
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyF') triggerAttack();
+      if (e.code === 'KeyE') triggerSkill();
+      if (e.code === 'KeyQ' && healCooldown <= 0) {
+        playerHp = Math.min(100, playerHp + 30);
+        healCooldown = 180;
+        spawnDamagePopup(player.position, '+30 HP', '#52b788');
+        setMsg('Can yenilendi (+30 HP)!');
+        refreshHud();
+      }
+    });
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('mousedown', (e) => {
+      if (e.target.tagName === 'BUTTON') return;
+      if (e.button === 0) triggerAttack();
+      if (e.button === 2) {
+        isDraggingRight = true;
+        lastMouseX = e.clientX;
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2) isDraggingRight = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingRight) return;
+      const dx = e.clientX - lastMouseX;
+      lastMouseX = e.clientX;
+      camYaw -= dx * 0.008;
+    });
+
+    let velocityY = 0;
+    let isGrounded = true;
+    const gravity = -0.02;
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const st = classStats[currentClass];
+      const speed = keys['ShiftLeft'] ? st.speed * 1.8 : st.speed;
+      let moveX = 0, moveZ = 0;
+
+      if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+      if (moveX !== 0 || moveZ !== 0) {
+        const inputAngle = Math.atan2(moveX, moveZ);
+        const worldAngle = inputAngle + camYaw;
+        player.rotation.y = worldAngle;
+        player.position.x = THREE.MathUtils.clamp(player.position.x + Math.sin(worldAngle) * speed, -ARENA_LIMIT + 1.5, ARENA_LIMIT - 1.5);
+        player.position.z = THREE.MathUtils.clamp(player.position.z + Math.cos(worldAngle) * speed, -ARENA_LIMIT + 1.5, ARENA_LIMIT - 1.5);
+      }
+
+      if (keys['Space'] && isGrounded) {
+        velocityY = 0.35;
+        isGrounded = false;
+      }
+      velocityY += gravity;
+      player.position.y += velocityY;
+      if (player.position.y <= 0) {
+        player.position.y = 0;
+        velocityY = 0;
+        isGrounded = true;
+      }
+
+      if (healCooldown > 0) healCooldown--;
+      if (skillCooldown > 0) skillCooldown--;
+      if (enemyAttackCooldown > 0) enemyAttackCooldown--;
+      if (attackCooldown > 0) attackCooldown--;
+
+      if (glowTimer > 0) {
+        glowTimer--;
+        swordMat.emissive.setHex(0xffb703);
+        swordMat.emissiveIntensity = 1.4;
+      } else {
+        swordMat.emissiveIntensity = 0;
+      }
+
+      if (attackTimer > 0) {
+        attackTimer--;
+        swordPivot.rotation.y = -1.3;
+
+        const dist = player.position.distanceTo(enemy.position);
+        if (!hasHitThisSwing && enemyHp > 0 && enemy.visible && dist < st.range + (isBoss ? 1.0 : 0)) {
+          hasHitThisSwing = true;
+          glowTimer = 8;
+          const dmg = getDamage();
+          enemyHp -= dmg;
+          spawnDamagePopup(enemy.position, '-' + dmg, '#ff595e');
+          setMsg(dmg + ' hasar vurdun!');
+          refreshHud();
+
+          const dx = enemy.position.x - player.position.x;
+          const dz = enemy.position.z - player.position.z;
+          const len = Math.hypot(dx, dz) || 1;
+          enemy.position.x = THREE.MathUtils.clamp(enemy.position.x + (dx / len) * 1.2, -ARENA_LIMIT + 2, ARENA_LIMIT - 2);
+          enemy.position.z = THREE.MathUtils.clamp(enemy.position.z + (dz / len) * 1.2, -ARENA_LIMIT + 2, ARENA_LIMIT - 2);
+
+          if (enemyHp <= 0) handleEnemyDefeat();
+        }
+      } else {
+        swordPivot.rotation.y = 0;
+      }
+
+      if (enemyHp > 0 && enemy.visible) {
+        const toPlayerX = player.position.x - enemy.position.x;
+        const toPlayerZ = player.position.z - enemy.position.z;
+        const dist = Math.hypot(toPlayerX, toPlayerZ);
+        if (dist > 2.2 && dist < 28) {
+          const enemySpeed = isBoss ? 0.055 : 0.045;
+          enemy.position.x += (toPlayerX / dist) * enemySpeed;
+          enemy.position.z += (toPlayerZ / dist) * enemySpeed;
+          enemy.rotation.y = Math.atan2(toPlayerX, toPlayerZ);
+        } else if (dist <= 2.4 && enemyAttackCooldown <= 0) {
+          const enemyDmg = isBoss ? 18 : 10;
+          playerHp -= enemyDmg;
+          enemyAttackCooldown = 60;
+          spawnDamagePopup(player.position, '-' + enemyDmg, '#ff0055');
+          if (playerHp <= 0) {
+            playerHp = 100;
+            player.position.set(0, 0, 0);
+            setMsg('Düştün! Başlangıç noktasına döndün.');
+          } else {
+            setMsg('Düşman ' + enemyDmg + ' vurdu! (Q can / E beceri)');
+          }
+          refreshHud();
+        }
+      }
+
+      const camDist = 11.5;
+      const camX = player.position.x + Math.sin(camYaw) * camDist;
+      const camZ = player.position.z + Math.cos(camYaw) * camDist;
+      camera.position.set(camX, player.position.y + 6, camZ);
+      camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    loadSave();
+    refreshHud();
+    animate();
+  </script>
+</body>
+</html>
